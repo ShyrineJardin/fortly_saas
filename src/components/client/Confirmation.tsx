@@ -6,7 +6,7 @@ import { MdEmail } from "react-icons/md";
 import { IoClose } from "react-icons/io5";
 import ServiceCard from "../shared/ServiceCard";
 import Footer from "../client/Footer";
-import { businessAPI, clientCalendarAPI, bookingsAPI } from '../../utils/api';
+import { businessAPI, bookingsAPI } from '../../utils/api';
 
 export default function Confirmation() {
     const location = useLocation();
@@ -25,7 +25,6 @@ export default function Confirmation() {
     const bookingData = location.state?.booking;
     const bookingDetails = location.state?.bookingDetails;
     
-    const calendarSync = location.state?.calendarSync;
     const hasChatHistory = location.state?.hasChatHistory;
     const chatMessageCount = location.state?.chatMessageCount;
 

@@ -1,12 +1,200 @@
-# 🧪 Fortly — Automated Test Suite
+# Fortly
 
-A full three-layer test automation suite for **Fortly**, a SaaS platform that helps small businesses build their online presence with a portfolio, booking system, gallery, reviews, and built-in chat.
+Fortly is a SaaS platform for small businesses, with public business pages, services, bookings, a gallery, reviews, and client chat.
 
-The suite covers **Unit Tests**, **Integration Tests**, and **End-to-End Tests** — written with [Playwright](https://playwright.dev) and [Jest](https://jestjs.io), with credentials managed securely via environment variables.
+This README describes the current automated tests, local setup, GitHub Actions workflow, and Grafana k6 performance commands.
+
+## Test suite
+
+Playwright tests live in `tests/specs/`. Reusable page objects and API helpers live in `tests/pages/`; upload fixtures are in `tests/assets/`.
+
+```text
+tests/
+├── assets/
+├── k9-perfomance/
+│   ├── api-load.js
+│   └── run-k6.cjs
+├── manual_test_cases.md
+├── pages/
+└── specs/
+    ├── api/
+    │   ├── admin.api.spec.ts
+    │   ├── auth.api.spec.ts
+    │   ├── billing.api.spec.ts
+    │   ├── bookings.api.spec.ts
+    │   ├── business.api.spec.ts
+    │   ├── chat.api.spec.ts
+    │   ├── gallery.api.spec.ts
+    │   ├── health.api.spec.ts
+    │   ├── reviews.api.spec.ts
+    │   └── services.api.spec.ts
+    └── ui/
+        ├── admin.ui.spec.ts
+        ├── auth.ui.spec.ts
+        ├── business.ui.spec.ts
+        ├── client.ui.spec.ts
+        └── live-account.ui.spec.ts
+```
+
+### UI coverage
+
+- `auth.ui.spec.ts`: business authentication forms and validation.
+- `admin.ui.spec.ts`: admin-facing screens and navigation.
+- `business.ui.spec.ts`: business workspace, gallery, services, reviews, and Fortly's in-app bookings calendar.
+- `client.ui.spec.ts`: public business pages, services, gallery, reviews, booking, and appointment flows.
+- `live-account.ui.spec.ts`: read-only checks using the configured existing business test account.
+
+Most UI scenarios use mocked API responses. The live-account tests use the configured test site and account and do not intentionally modify records.
+
+### API coverage
+
+- `health.api.spec.ts`: service health.
+- `auth.api.spec.ts`: business authentication, authorization, password-reset validation, and Google Sign-In redirect.
+- `business.api.spec.ts`: public business profile and protected update authorization.
+- `services.api.spec.ts`, `gallery.api.spec.ts`, and `reviews.api.spec.ts`: public and owner reads plus validation of protected writes.
+- `bookings.api.spec.ts`: availability, booking reads, and mutation validation.
+- `chat.api.spec.ts`: public chat information and authenticated access checks.
+- `admin.api.spec.ts`: admin authentication and access control.
+- `billing.api.spec.ts`: checkout and webhook validation.
+
+Google Calendar integration has been removed from the application. Google Sign-In is a separate feature and remains covered.
+
+## Setup
+
+### Requirements
+
+- Node.js 20 (also used by GitHub Actions)
+- npm
+- Playwright browsers for UI tests
+
+Install dependencies and browser engines:
+
+```bash
+npm ci
+npx playwright install
+```
+
+Create a root `.env.test` file with the app URLs and a dedicated existing test business account. Keep credentials out of source control:
+
+```env
+BASE_URL=http://localhost:3000
+API_URL=http://localhost:5000/api
+TEST_BUSINESS_EXISTING_ACCOUNT=
+TEST_BUSINESS_EXISTING_PASSWORD=
+TEST_BUSINESS_EXISTING_LINK=
+```
+
+`playwright.config.ts` loads `.env.test`. For a local app, start the frontend and API with:
+
+```bash
+npm run dev
+```
+
+Set `BASE_URL` and `API_URL` to your deployed test environment when testing against a remote app. `API_URL` should include `/api`.
+
+## Run Playwright tests
+
+```bash
+# All API tests and all configured UI browser projects
+npx playwright test
+
+# API tests only
+npm run test:api
+
+# UI tests in Chromium only
+npx playwright test --project=chromium --workers=1
+
+# Open the latest HTML report
+npx playwright show-report
+```
+
+The UI projects are Chromium, Firefox, WebKit, Mobile Chrome, and Mobile Safari. The API project runs once. The test runner writes its HTML report to `playwright-report/`.
+
+### GitHub Actions
+
+`.github/workflows/playwright.yml` runs `npx playwright test` on pushes to `dev` and pull requests targeting `main` or `prod`. On its Linux runner it installs browser system dependencies with `npx playwright install --with-deps`, then uploads the HTML report as the `playwright-report` artifact.
+
+Configure these repository Actions secrets for the workflow:
+
+- `BASE_URL`
+- `API_URL`
+- `TEST_BUSINESS_EXISTING_ACCOUNT`
+- `TEST_BUSINESS_EXISTING_PASSWORD`
+- `TEST_BUSINESS_EXISTING_LINK`
+
+The same values can be supplied through `.env.test` for local runs.
+
+## Grafana k6 performance tests
+
+Performance scripts are in `tests/k9-perfomance/`. They run locally against the API configured by `API_URL` and use the existing business test account from `.env.test`. The workflow covers health, login, the authenticated profile, public business/services/gallery/reviews reads, owner reads, and booking availability. It does not create bookings or change account records.
+
+Install Grafana k6. On Windows:
+
+```powershell
+winget install k6 --source winget
+```
+
+The npm commands use `run-k6.cjs`, which locates k6 on `PATH` or in its standard Winget location.
+
+### Profiles
+
+```bash
+npm run k9:smoke
+npm run k9:load
+npm run k9:stress
+```
+
+- **Smoke:** 1 virtual user (VU) for 30 seconds.
+- **Load:** ramps to `LOAD_VUS` (default 10), holds for 3 minutes, then ramps down.
+- **Stress:** ramps to `STRESS_VUS` (default 25), holds for 3 minutes, then ramps down.
+
+Smoke and load thresholds: failed requests below 1%, checks above 99%, p95 below 750 ms, and p99 below 1500 ms. Stress thresholds: failed requests below 5%, checks above 95%, p95 below 2000 ms, and p99 below 5000 ms.
+
+Override the default VU counts in PowerShell if needed:
+
+```powershell
+$env:LOAD_VUS = '15'
+$env:STRESS_VUS = '30'
+```
+
+### Live dashboard, saved report, and Grafana Cloud
+
+```bash
+# Start the load profile with the live local dashboard
+npm run k9:dashboard
+```
+
+While it runs, open [http://127.0.0.1:5665](http://127.0.0.1:5665).
+
+```powershell
+# Run the load profile and create HTML and JSON reports
+npm run k9:report
+Start-Process .\k6-api-performance.html
+```
+
+The reports are written to the repository root:
+
+- `k6-api-performance.html`
+- `k6-api-summary.json`
+
+Both files are generated locally and ignored by Git.
+
+To stream a locally executed load test to Grafana Cloud k6, set a Cloud token in the environment (do not put it in `.env.test` or source control):
+
+```powershell
+$env:K6_CLOUD_TOKEN = '<Grafana Cloud k6 token>'
+npm run k9:cloud
+```
+
+The command prints the run URL. Open it for live results or find the run under **Grafana Cloud → k6 → Tests**. The test and credentials remain on the local runner; only metrics are streamed.
+
+## Manual cases
+
+The UI and API manual steps, expected results, and environment notes are documented in [`tests/manual_test_cases.md`](tests/manual_test_cases.md).
 
 ## Transactional email
 
-The server sends password reset, booking, chat, and appointment reminder emails through Brevo. Set these variables in the server environment:
+The server sends password-reset, booking, chat, and appointment-reminder emails through Brevo. Configure these variables in the server environment:
 
 ```env
 BREVO_API_KEY=your_brevo_api_key
@@ -14,228 +202,4 @@ BREVO_SENDER_EMAIL=verified-sender@example.com
 BREVO_SENDER_NAME=Fortly
 ```
 
-Use your development API key in your local `.env` and your production API key in your hosting provider's server-side environment settings. Both keys must belong to an account with transactional email enabled. Verify the sender email/domain in Brevo before testing. Keep API keys out of frontend code and source control.
-
-> ⚠️ **Note:** All credentials and environment-specific URLs are stored in environment variables and are not included in this repository. See [Setup](#setup) for configuration instructions.
-
----
-
-## 🗂️ Project Structure
-
-```
-├── tests/
-│   ├── e2e/                          # Full browser flow tests (Playwright)
-│   │   ├── onboarding.spec.ts        # Business signup & onboarding
-│   │   ├── login.spec.ts             # Business login
-│   │   ├── booking.spec.ts           # Client booking flow
-│   │   ├── chat.spec.ts              # Real-time chat (client ↔ business)
-│   │   ├── gallery.spec.ts           # Image & video upload/delete
-│   │   ├── reviews.spec.ts           # Review submission & business reply
-│   │   ├── services.spec.ts          # Service management & scheduling
-│   │   └── sidebar.spec.ts           # Business profile & social links
-│   ├── integration/                  # API-level tests (Jest + Axios)
-│   │   ├── auth.test.ts              # Login, get me, forgot password
-│   │   ├── business.test.ts          # Get business by slug, booking policy
-│   │   ├── bookings.test.ts          # Available slots, create, cancel
-│   │   ├── reviews.test.ts           # Get, create, reply
-│   │   └── services.test.ts          # CRUD for services
-│   └── unit/                         # Component & utility tests (Jest)
-│       ├── apiCache.test.ts          # Cache get/set/invalidate/prefix
-│       ├── dateHelpers.test.ts       # Date formatting & calendar utilities
-│       ├── businessData.test.ts      # Business data shape & helpers
-│       ├── ReviewCard.test.tsx       # ReviewCard component rendering
-│       ├── GalleryItem.test.tsx      # GalleryItem image/video rendering
-│       └── BookingPolicy.test.tsx    # BookingPolicy component rendering
-├── helpers/
-│   └── auth.ts                       # Shared login helper for E2E tests
-├── assets/
-│   ├── sample-image.png              # Test image for upload tests
-│   ├── sample-video.mp4              # Test video for upload tests
-│   └── logo.jpg                      # Test logo for onboarding
-├── .env.test.example                 # Environment variable template
-├── playwright.config.ts              # Playwright configuration
-├── jest.config.ts                    # Jest configuration
-└── package.json
-```
-
----
-
-## ✨ What's Tested
-
-### 🎭 E2E Tests (Playwright)
-
-Full browser automation tests covering real user flows across both the **business dashboard** and **client-facing pages**.
-
-| Test File | What It Covers |
-|---|---|
-| `onboarding.spec.ts` | Business signup, logo upload, slug generation, category selection, account deletion cleanup |
-| `login.spec.ts` | Valid credential login, redirect to dashboard |
-| `booking.spec.ts` | Client selects service → fills form → confirms booking → booking appears in business calendar → business confirms |
-| `chat.spec.ts` | Client opens chat → sends message → business receives and replies → client sees reply (real-time, unique message IDs per run) |
-| `gallery.spec.ts` | Upload image and video → verify Cloudinary URLs → zoom/nav in modal → verify on client page → delete both → verify client gallery is empty |
-| `reviews.spec.ts` | Client submits review → verify on client page → verify on business page → business replies → verify reply on both sides |
-| `services.spec.ts` | Add booking policy → add service → edit service → set weekly schedule → full cleanup |
-| `sidebar.spec.ts` | Edit profile (tagline, description, location, social links) → verify changes → restore original values |
-
-### 🔗 Integration Tests (Jest + Axios)
-
-Direct API tests hitting real endpoints with authentication, covering happy paths and error cases.
-
-| Test File | Endpoints Covered |
-|---|---|
-| `auth.test.ts` | `POST /auth/login`, `GET /auth/me`, `POST /auth/forgot-password` |
-| `business.test.ts` | `GET /business/:slug`, `PUT /business/booking-policy` |
-| `bookings.test.ts` | `GET /bookings/available-slots`, `POST /bookings`, `GET /bookings/client/:email`, `GET /bookings/my-bookings`, `PUT /bookings/:id/cancel` |
-| `reviews.test.ts` | `GET /reviews/business/:slug`, `GET /reviews/my-reviews`, `POST /reviews`, `PUT /reviews/:id/reply` |
-| `services.test.ts` | `GET /services/business/:slug`, `GET /services/my-services`, `POST /services`, `PUT /services/:id`, `DELETE /services/:id` |
-
-Each integration test covers:
-- ✅ Happy path (correct data, correct auth)
-- ❌ Missing required fields
-- ❌ Wrong/missing auth token
-- ❌ Non-existent resources (404)
-
-### ⚙️ Unit Tests (Jest)
-
-Isolated tests for utility functions and React components — no browser or network required.
-
-| Test File | What It Tests |
-|---|---|
-| `apiCache.test.ts` | `getCached`, `setCached`, `invalidateCache`, `invalidatePrefix` — including TTL expiry simulation with `Date.now` mocking |
-| `dateHelpers.test.ts` | `formatDate`, `formatTime`, `formatDateTime`, `getMonthName`, `getDaysInMonth`, `getFirstDayOfMonth`, `isToday`, `isSameDay`, `addDays`, `startOfWeek`, `endOfWeek`, `getWeekDays`, `formatDateForAPI`, `isUpcoming`, `isPast`, `getRelativeTime` |
-| `businessData.test.ts` | `businessData` shape, `getBusinessName`, `getContactInfo`, `getBusinessHours` |
-| `ReviewCard.test.tsx` | Name/date/text rendering, star rating (filled vs empty), business reply section |
-| `GalleryItem.test.tsx` | Image rendering, video rendering, muted attribute, `onClick` handler |
-| `BookingPolicy.test.tsx` | Default content, custom props, empty list, HTML structure (h2, ol) |
-
----
-
-## ⚙️ Setup
-
-### Prerequisites
-- Node.js v18+
-- npm
-
-### Installation
-
-```bash
-git clone https://github.com/YOUR_USERNAME/YOUR_REPO_NAME.git
-cd YOUR_REPO_NAME
-npm install
-npx playwright install --with-deps
-```
-
-### Environment Variables
-
-```bash
-cp .env.test.example .env.test
-```
-
-Fill in your values — see `.env.test.example` for the full list. Required variables include:
-
-```
-BASE_URL=
-API_URL=
-TEST_BUSINESS_EMAIL=
-TEST_BUSINESS_PASSWORD=
-TEST_BUSINESS_NAME=
-TEST_BUSINESS_TAGLINE=
-TEST_BUSINESS_DESCRIPTION=
-TEST_BUSINESS_LOCATION=
-TEST_OWNER_NAME=
-TEST_OWNER_MOBILENUMBER=
-TEST_CLIENT_NAME=
-TEST_CLIENT_EMAIL=
-TEST_CLIENT_MOBILENUMBER=
-TEST_CLIENT_ADDRESS=
-TEST_BUSINESS_EXISTING_LINK=
-TEST_BUSINESS_EXISTING_ACCOUNT=
-TEST_BUSINESS_EXISTING_PASSWORD=
-TEST_BUSINESS_TEMP_EMAIL_ONBOARDING=
-```
-
----
-
-## ▶️ Running Tests
-
-> ⚠️ Make sure your local server is running before executing integration or E2E tests:
-> ```bash
-> npm run dev
-> ```
-
-### Unit Tests (Jest — no server needed)
-```bash
-npm run test:unit
-```
-Runs all tests in `tests/unit_tests/` using jsdom environment. No server required.
-
-### Integration Tests (Jest + Axios — server required)
-```bash
-npm run test:integration
-```
-Runs all tests in `tests/integration_tests/` against the live API. Tests run serially (`--runInBand`) to avoid race conditions.
-
-### Run a specific unit or integration test file
-```bash
-# Unit test
-npx jest tests/unit_tests/dateHelpers.test.ts --watchAll=false
-
-# Integration test
-npx jest tests/integration_tests/auth.test.ts --watchAll=false --runInBand
-```
-
-### E2E Tests (Playwright — server required)
-```bash
-npx playwright test
-```
-
-### Run a specific E2E test file
-```bash
-npx playwright test tests/e2e/booking.spec.ts
-```
-
-### Run E2E tests in headed mode (watch the browser)
-```bash
-npx playwright test --headed
-```
-
-### Run E2E tests in debug mode
-```bash
-npx playwright test --debug
-```
-
-### Generate Playwright selector interactively
-```bash
-npx playwright codegen http://localhost:3000
-```
-
----
-
-## 📊 Test Reports
-
-```bash
-# Playwright HTML report (E2E)
-npx playwright show-report
-```
-
-Reports include pass/fail results, screenshots, video recordings, and detailed step logs.
-
----
-
-## 🧠 Technical Highlights
-
-- **Full three-layer coverage** — unit, integration, and E2E tests in a single unified suite
-- **Real-time chat testing** — E2E test uses unique message IDs per run (`Date.now()` + random suffix) to prevent false positives from previous test runs
-- **Cross-tab E2E flows** — business and client flows tested simultaneously using `page.context().waitForEvent('page')` for multi-tab scenarios
-- **Cloudinary media verification** — gallery tests assert actual Cloudinary URLs are present after upload, not just that the upload button was clicked
-- **Self-cleaning tests** — E2E tests restore original data after each run (sidebar values, booking policy, services) so the test environment stays consistent
-- **TTL expiry simulation** — cache unit tests mock `Date.now` to simulate time passing without waiting
-- **Component + logic coverage** — unit tests cover both React components (rendering, props, events) and pure utility functions (date formatting, cache, business data)
-- **Integration test chaining** — bookings and reviews integration tests create a resource in one test and use the returned ID in subsequent tests (update, cancel, reply)
-- **Secure credential handling** — all sensitive data via `.env.test`, never hardcoded
-
----
-
-## 🏗️ About Fortly
-
-Fortly is a SaaS platform built for small businesses — providing a professional online presence with a customizable portfolio, booking system, gallery, built-in client chat, reviews, and a shareable business link. This test suite was written by the same developer who built the product.
+Keep the API key server-side and out of source control. Verify the sender email or domain in Brevo before testing.

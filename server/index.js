@@ -6,10 +6,6 @@ const http = require('http');
 const socketIo = require('socket.io');
 const db = require('./config/database');
 
-// Import Sequelize and DataTypes from db
-const { sequelize, Sequelize } = db;
-const { DataTypes } = Sequelize;
-
 // Import routes
 const authRoutes = require('./routes/auth');
 const businessRoutes = require('./routes/business');
@@ -18,20 +14,13 @@ const galleryRoutes = require('./routes/gallery');
 const bookingRoutes = require('./routes/bookings');
 const chatRoutes = require('./routes/chat');
 const reviewRoutes = require('./routes/reviews');
-const googleCalendarRoutes = require('./routes/googleCalendar');
 const googleAuthRoutes = require('./routes/google-auth');
 const { startReminderScheduler } = require('./services/reminderScheduler');
 const adminRoutes = require('./routes/admin');
 const lemonsqueezyRoutes = require('./routes/lemonsqueezy');
 
-// Now we can use sequelize and DataTypes
-const ClientCalendarToken = require('./models/ClientCalendarToken')(sequelize, DataTypes);
-
 const app = express();
 const server = http.createServer(app);
-
-// Add ClientCalendarToken to db object
-db.ClientCalendarToken = ClientCalendarToken;
 
 // Configure Socket.IO
 const allowedOrigins = [
@@ -51,12 +40,6 @@ const io = socketIo(server, {
     pingTimeout: 60000,  
     pingInterval: 25000,
   });
-
-// Set up associations
-if (db.Business) {
-  db.Business.hasMany(ClientCalendarToken, { foreignKey: 'businessId', as: 'clientTokens' });
-  ClientCalendarToken.belongsTo(db.Business, { foreignKey: 'businessId', as: 'Business' });
-}
 
 // Make io accessible in routes
 app.set('io', io);
@@ -160,7 +143,6 @@ app.use('/api/gallery', galleryRoutes);
 app.use('/api/bookings', bookingRoutes);
 app.use('/api/chat', chatRoutes);
 app.use('/api/reviews', reviewRoutes);
-app.use('/api/googleCalendar', googleCalendarRoutes);
 app.use('/api/auth', googleAuthRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/lemonsqueezy', lemonsqueezyRoutes);

@@ -8,11 +8,15 @@ import dotenv from 'dotenv';
 import path from 'path';
 dotenv.config({ path: path.resolve(__dirname, '.env.test') });
 
+const apiBaseURL = process.env.API_URL
+  ? `${process.env.API_URL.replace(/\/+$/, '')}/`
+  : 'http://localhost:5000/api/';
+
 /**
  * See https://playwright.dev/docs/test-configuration.
  */
 export default defineConfig({
-  testDir: './tests',
+  testDir: './tests/specs',
   testMatch: '**/*.spec.ts',
   /* Run tests in files in parallel */
   fullyParallel: true,
@@ -38,27 +42,37 @@ export default defineConfig({
   /* Configure projects for major browsers */
   projects: [
     {
+      name: 'api',
+      testMatch: '**/api/**/*.api.spec.ts',
+      use: { baseURL: apiBaseURL },
+    },
+    {
       name: 'chromium',
+      testMatch: '**/ui/**/*.ui.spec.ts',
       use: { ...devices['Desktop Chrome'] },
     },
 
     {
       name: 'firefox',
+      testMatch: '**/ui/**/*.ui.spec.ts',
       use: { ...devices['Desktop Firefox'] },
     },
 
     {
       name: 'webkit',
+      testMatch: '**/ui/**/*.ui.spec.ts',
       use: { ...devices['Desktop Safari'] },
     },
 
     /* Test against mobile viewports. */
     {
       name: 'Mobile Chrome',
+      testMatch: '**/ui/**/*.ui.spec.ts',
       use: { ...devices['Pixel 5'] },
     },
     {
       name: 'Mobile Safari',
+      testMatch: '**/ui/**/*.ui.spec.ts',
       use: { ...devices['iPhone 12'] },
     },
 

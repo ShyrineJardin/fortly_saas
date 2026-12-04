@@ -89,18 +89,7 @@ export const businessAPI = {
     invalidateCache('auth-me');
     invalidatePrefix('business-slug-');
     return api.put('/business/booking-policy', data);
-  },
-  connectGoogleCalendar: () => api.get('/google-calendar/connect'),
-  disconnectGoogleCalendar: () => api.delete('/google-calendar/disconnect'),
-  getCalendarStatus: () => api.get('/google-calendar/status'),
-  syncBookings: () => api.post('/google-calendar/sync-bookings')
-};
-
-// ==================== CLIENT CALENDAR API ====================
-export const clientCalendarAPI = {
-  getAuthUrl: (clientEmail, bookingId = null) => api.get('/google-calendar/connect-client', { params: { clientEmail, bookingId } }),
-  checkStatus: (clientEmail) => api.get('/google-calendar/status-client', { params: { clientEmail } }),
-  disconnect: (clientEmail) => api.delete('/google-calendar/disconnect-client', { data: { clientEmail } })
+  }
 };
 
 // ==================== SERVICES API ====================
