@@ -112,7 +112,7 @@ The UI projects are Chromium, Firefox, WebKit, Mobile Chrome, and Mobile Safari.
 
 ### GitHub Actions
 
-`.github/workflows/playwright.yml` runs `npx playwright test` on pushes to `dev` and pull requests targeting `main` or `prod`. On its Linux runner it installs browser system dependencies with `npx playwright install --with-deps`, then uploads the HTML report as the `playwright-report` artifact.
+`.github/workflows/playwright.yml` runs `npx playwright test` on pushes to `dev` and pull requests targeting `main` or `prod`. It pins the runner to Ubuntu 24.04 for Playwright browser compatibility, installs browser system dependencies with `npx playwright install --with-deps`, then uploads the HTML report as the `playwright-report` artifact.
 
 Configure these repository Actions secrets for the workflow:
 
