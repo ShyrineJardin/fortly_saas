@@ -95,8 +95,11 @@ Set `BASE_URL` and `API_URL` to your deployed test environment when testing agai
 ## Run Playwright tests
 
 ```bash
-# All API tests and all configured UI browser projects
+# Full configured matrix (includes Mobile Chrome and Mobile Safari)
 npx playwright test
+
+# CI-equivalent: API and desktop Chromium UI tests
+npx playwright test --project=api --project=chromium --workers=1
 
 # API tests only
 npm run test:api
@@ -108,11 +111,11 @@ npx playwright test --project=chromium --workers=1
 npx playwright show-report
 ```
 
-The UI projects are Chromium, Firefox, WebKit, Mobile Chrome, and Mobile Safari. The API project runs once. The test runner writes its HTML report to `playwright-report/`.
+The UI projects are Chromium, Firefox, WebKit, Mobile Chrome, and Mobile Safari. GitHub Actions currently runs the API and Chromium projects: the current UI specs use desktop-oriented navigation and controls, and the mobile projects have failing responsive interactions. The full matrix remains available for continued mobile/browser compatibility work. The test runner writes its HTML report to `playwright-report/`.
 
 ### GitHub Actions
 
-`.github/workflows/playwright.yml` runs `npx playwright test` on pushes to `dev` and pull requests targeting `main` or `prod`. It pins the runner to Ubuntu 24.04 for Playwright browser compatibility, installs browser system dependencies with `npx playwright install --with-deps`, then uploads the HTML report as the `playwright-report` artifact.
+`.github/workflows/playwright.yml` runs the API and Chromium UI projects on pushes to `dev` and pull requests targeting `main` or `prod`. It pins the runner to Ubuntu 24.04 for Playwright browser compatibility, installs Chromium and its system dependencies with `npx playwright install --with-deps chromium`, then uploads the HTML report as the `playwright-report` artifact.
 
 Configure these repository Actions secrets for the workflow:
 

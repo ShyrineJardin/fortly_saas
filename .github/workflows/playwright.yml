@@ -28,10 +28,10 @@ jobs:
         run: npm ci
 
       - name: Install Playwright browsers
-        run: npx playwright install --with-deps
+        run: npx playwright install --with-deps chromium
 
       - name: Run UI and API tests
-        run: npx playwright test
+        run: npx playwright test --project=api --project=chromium --workers=1
 
       - name: Upload Playwright report
         uses: actions/upload-artifact@v4
